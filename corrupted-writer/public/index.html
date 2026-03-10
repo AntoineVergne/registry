@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CORRUPTED — Writing Dashboard</title>
+<style>
+:root {
+  --bg:       #0a0a0a;
+  --panel:    #111111;
+  --border:   #1e1e1e;
+  --text:     #ddddd5;
+  --dim:      #666660;
+  --accent:   #c9a84c;
+  --green:    #5a9a6a;
+  --red:      #9a5a5a;
+  --yellow:   #9a8a5a;
+  --mono:     'Courier New', Courier, monospace;
+  --serif:    Georgia, 'Times New Roman', serif;
+  --sans:     system-ui, -apple-system, sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* ── Layout ─────────────────────────────────────────────────────────────── */
+.layout {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  grid-template-rows: 48px 1fr;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* ── Header ─────────────────────────────────────────────────────────────── */
+header {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.title-block { display: flex; align-items: baseline; gap: 12px; }
+.title-block h1 {
+  font-size: 13px;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--accent);
+}
+.title-block .subtitle { font-size: 11px; color: var(--dim); font-style: italic; }
+
+.status-badge {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.status-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--dim);
+  transition: background 0.4s;
+}
+.status-dot.writing  { background: var(--green); box-shadow: 0 0 6px var(--green); animation: pulse 2s infinite; }
+.status-dot.paused   { background: var(--yellow); }
+.status-dot.complete { background: var(--accent); }
+.status-dot.idle     { background: var(--dim); }
+
+@keyframes pulse { 0%,100%{ opacity:1 } 50%{ opacity:0.4 } }
+
+.header-controls { display: flex; gap: 8px; }
+.btn {
+  padding: 4px 12px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--dim);
+  cursor: pointer;
+  border-radius: 2px;
+  transition: border-color 0.2s, color 0.2s;
+}
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ── Sidebar ─────────────────────────────────────────────────────────────── */
+aside {
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  padding: 16px 0;
+  background: var(--panel);
+}
+
+.sidebar-section { padding: 0 16px 16px; }
+.sidebar-label {
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin-bottom: 8px;
+}
+
+/* Progress */
+.progress-bar {
+  height: 3px;
+  background: var(--border);
+  border-radius: 2px;
+  margin-bottom: 8px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 2px;
+  transition: width 1s ease;
+}
+.progress-stats { display: flex; justify-content: space-between; font-size: 11px; color: var(--dim); }
+.progress-stats span:first-child { color: var(--text); font-variant-numeric: tabular-nums; }
+
+/* Chapter list */
+.chapter-list { list-style: none; }
+.chapter-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 16px;
+  cursor: default;
+  font-size: 12px;
+  color: var(--dim);
+  transition: background 0.15s;
+}
+.chapter-item.done { color: var(--text); cursor: pointer; }
+.chapter-item.done:hover { background: rgba(201,168,76,0.07); }
+.chapter-item.active { color: var(--accent); background: rgba(201,168,76,0.05); }
+.chapter-item .ch-num {
+  font-size: 10px;
+  font-family: var(--mono);
+  width: 22px;
+  flex-shrink: 0;
+  color: var(--dim);
+}
+.chapter-item.done .ch-num { color: var(--accent); }
+.chapter-item .ch-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chapter-item .ch-words { font-size: 10px; color: var(--dim); font-family: var(--mono); flex-shrink: 0; }
+
+.part-divider {
+  padding: 8px 16px 4px;
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: #3a3a36;
+  border-top: 1px solid var(--border);
+  margin-top: 4px;
+}
+
+/* ── Main area ───────────────────────────────────────────────────────────── */
+main {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+/* ── Scene stream ────────────────────────────────────────────────────────── */
+.stream-pane {
+  flex: 0 0 auto;
+  padding: 28px 40px;
+  border-bottom: 1px solid var(--border);
+  min-height: 280px;
+}
+.stream-header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.stream-chapter-title {
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent);
+  font-weight: 600;
+}
+.stream-scene-info { font-size: 11px; color: var(--dim); font-style: italic; }
+
+.stream-text {
+  font-family: var(--serif);
+  font-size: 15px;
+  line-height: 1.85;
+  color: var(--text);
+  max-width: 660px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* idle / complete placeholders */
+.stream-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 200px;
+  color: var(--dim);
+  font-size: 13px;
+  font-style: italic;
+  letter-spacing: 0.05em;
+}
+
+/* blinking cursor */
+.cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  background: var(--accent);
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  animation: blink 1s step-end infinite;
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+/* chapter reader (when a chapter is clicked) */
+.chapter-reader { display: none; padding: 28px 40px; border-bottom: 1px solid var(--border); }
+.chapter-reader.active { display: block; }
+.chapter-reader-title {
+  font-size: 13px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+.chapter-reader-meta { font-size: 11px; color: var(--dim); margin-bottom: 24px; }
+.chapter-reader-text {
+  font-family: var(--serif);
+  font-size: 16px;
+  line-height: 1.9;
+  color: var(--text);
+  max-width: 660px;
+  white-space: pre-wrap;
+}
+.close-reader {
+  font-size: 11px;
+  color: var(--dim);
+  cursor: pointer;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-top: 16px;
+  display: inline-block;
+}
+.close-reader:hover { color: var(--accent); }
+
+/* ── Questions ───────────────────────────────────────────────────────────── */
+.questions-pane {
+  padding: 24px 40px;
+  border-bottom: 1px solid var(--border);
+}
+.pane-label {
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin-bottom: 16px;
+}
+.questions-empty { font-size: 12px; color: #333330; font-style: italic; }
+
+.question-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.question-card.critical { border-left: 3px solid var(--red); }
+.question-card.answered { opacity: 0.4; }
+.question-text { font-size: 13px; color: var(--text); margin-bottom: 4px; }
+.question-context { font-size: 11px; color: var(--dim); margin-bottom: 12px; font-style: italic; }
+.question-tag {
+  display: inline-block;
+  font-size: 9px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 2px;
+  margin-bottom: 10px;
+}
+.question-tag.critical { background: rgba(154,90,90,0.2); color: #c07070; }
+.question-tag.optional { background: rgba(90,90,90,0.15); color: var(--dim); }
+.question-tag.answered { background: rgba(90,154,106,0.15); color: #70b080; }
+
+.answer-form { display: flex; gap: 8px; align-items: flex-start; }
+.answer-input {
+  flex: 1;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 13px;
+  padding: 8px 10px;
+  border-radius: 2px;
+  resize: vertical;
+  min-height: 56px;
+  transition: border-color 0.2s;
+}
+.answer-input:focus { outline: none; border-color: var(--accent); }
+.answer-actions { display: flex; flex-direction: column; gap: 6px; }
+.btn-submit {
+  padding: 6px 14px;
+  background: var(--accent);
+  color: var(--bg);
+  border: none;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  border-radius: 2px;
+  font-weight: 600;
+  transition: opacity 0.2s;
+}
+.btn-submit:hover { opacity: 0.85; }
+.btn-skip {
+  padding: 6px 14px;
+  background: transparent;
+  color: var(--dim);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  border-radius: 2px;
+  transition: color 0.2s;
+}
+.btn-skip:hover { color: var(--text); }
+.answered-text { font-size: 12px; color: #5a9a6a; font-style: italic; }
+
+/* ── Log ─────────────────────────────────────────────────────────────────── */
+.log-pane { padding: 20px 40px 32px; }
+.log-list {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--dim);
+  max-height: 220px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column-reverse;
+}
+.log-entry { padding: 2px 0; }
+.log-entry .ts { color: #333330; margin-right: 8px; }
+.log-entry.info    .msg { color: var(--dim); }
+.log-entry.warning .msg { color: var(--yellow); }
+.log-entry.error   .msg { color: var(--red); }
+</style>
+</head>
+<body>
+<div class="layout">
+
+  <!-- Header -->
+  <header>
+    <div class="title-block">
+      <h1>Corrupted</h1>
+      <span class="subtitle">a novel · writing dashboard</span>
+    </div>
+    <div class="status-badge">
+      <div class="status-dot idle" id="statusDot"></div>
+      <span id="statusText">IDLE</span>
+    </div>
+    <div class="header-controls">
+      <button class="btn" onclick="controlPause()">Pause</button>
+      <button class="btn" onclick="controlResume()">Resume</button>
+    </div>
+  </header>
+
+  <!-- Sidebar -->
+  <aside>
+    <div class="sidebar-section">
+      <div class="sidebar-label">Progress</div>
+      <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+      <div class="progress-stats">
+        <span id="chapterCount">0 / 20 chapters</span>
+        <span id="wordCount">0 words</span>
+      </div>
+    </div>
+    <div class="sidebar-section" style="padding-bottom:0">
+      <div class="sidebar-label">Chapters</div>
+    </div>
+    <ul class="chapter-list" id="chapterList"></ul>
+  </aside>
+
+  <!-- Main -->
+  <main>
+
+    <!-- Stream / Chapter reader -->
+    <div class="stream-pane" id="streamPane">
+      <div class="stream-placeholder" id="streamPlaceholder">Waiting to begin…</div>
+      <div id="streamActive" style="display:none">
+        <div class="stream-header">
+          <span class="stream-chapter-title" id="streamChapterTitle"></span>
+          <span class="stream-scene-info" id="streamSceneInfo"></span>
+        </div>
+        <div class="stream-text" id="streamText"></div>
+      </div>
+    </div>
+
+    <div class="chapter-reader" id="chapterReader">
+      <div class="chapter-reader-title" id="readerTitle"></div>
+      <div class="chapter-reader-meta" id="readerMeta"></div>
+      <div class="chapter-reader-text" id="readerText"></div>
+      <span class="close-reader" onclick="closeReader()">← back to live view</span>
+    </div>
+
+    <!-- Questions -->
+    <div class="questions-pane" id="questionsPane">
+      <div class="pane-label">Questions for the author</div>
+      <div class="questions-empty" id="questionsEmpty">No questions yet.</div>
+      <div id="questionsList"></div>
+    </div>
+
+    <!-- Log -->
+    <div class="log-pane">
+      <div class="pane-label">Activity log</div>
+      <div class="log-list" id="logList"></div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+let appState = null;
+let currentStreamText = '';
+let isReadingChapter = false;
+
+// Chapter outline metadata (ids + titles + parts) for sidebar rendering
+const OUTLINE = [
+  [1,'Part I','The Error That Wasn\'t'],
+  [2,'Part I','The Stars Are Wrong'],
+  [3,'Part I','The Reader'],
+  [4,'Part I','The Wrong Side of Decoherence'],
+  [5,'Part I','Geneva'],
+  [6,'Part II','The Signature'],
+  [7,'Part II','Below the Level of Observation'],
+  [8,'Part II','The Long Hand'],
+  [9,'Part II','Who Knows What They Know'],
+  [10,'Part II','The Shape of the Constraint'],
+  [11,'Part III','Seventeen Words'],
+  [12,'Part III','The Hour the World Listens'],
+  [13,'Part III','The River and the Equation'],
+  [14,'Part III','The Fall'],
+  [15,'Part III','Participatory Physics'],
+  [16,'Part IV','It from Bit'],
+  [17,'Part IV','The Practice'],
+  [18,'Part IV','Pilot Studies'],
+  [19,'Part IV','The Scale of the Problem'],
+  [20,'Part IV','The Data Looks Stable'],
+];
+
+// ── SSE connection ────────────────────────────────────────────────────────────
+function connect() {
+  const es = new EventSource('/api/events');
+
+  es.addEventListener('init', e => {
+    appState = JSON.parse(e.data);
+    renderAll();
+  });
+
+  es.addEventListener('status', e => {
+    const { status } = JSON.parse(e.data);
+    if (appState) appState.status = status;
+    renderStatus(status);
+  });
+
+  es.addEventListener('scene_start', e => {
+    const { chapterId, sceneIndex, beat } = JSON.parse(e.data);
+    currentStreamText = '';
+    showStreamPane();
+    const outline = OUTLINE.find(o => o[0] === chapterId);
+    el('streamChapterTitle').textContent = `Chapter ${chapterId}: ${outline ? outline[2] : ''}`;
+    el('streamSceneInfo').textContent = `Scene ${sceneIndex} of 3 — ${beat}`;
+    el('streamText').textContent = '';
+    highlightChapter(chapterId);
+  });
+
+  es.addEventListener('delta', e => {
+    const { delta } = JSON.parse(e.data);
+    currentStreamText += delta;
+    if (!isReadingChapter) {
+      el('streamText').textContent = currentStreamText;
+      // Keep cursor visible — scroll to bottom
+      el('streamText').scrollIntoView({ block: 'end', behavior: 'smooth' });
+    }
+  });
+
+  es.addEventListener('chapter', e => {
+    const ch = JSON.parse(e.data);
+    if (appState) {
+      // Update chapter list without full re-render
+      if (!appState.chapters.find(c => c.id === ch.id)) {
+        appState.chapters.push(ch);
+      }
+      appState.totalWordCount = appState.chapters.reduce((n, c) => n + c.wordCount, 0);
+    }
+    renderProgress();
+    renderChapterList();
+  });
+
+  es.addEventListener('question', e => {
+    const { question } = JSON.parse(e.data);
+    if (appState) appState.questions.push(question);
+    renderQuestions();
+  });
+
+  es.addEventListener('question_answered', e => {
+    const { id, answer } = JSON.parse(e.data);
+    if (appState) {
+      const q = appState.questions.find(q => q.id === id);
+      if (q) { q.status = 'answered'; q.answer = answer; }
+    }
+    renderQuestions();
+  });
+
+  es.addEventListener('question_skipped', e => {
+    const { id } = JSON.parse(e.data);
+    if (appState) {
+      const q = appState.questions.find(q => q.id === id);
+      if (q) q.status = 'skipped';
+    }
+    renderQuestions();
+  });
+
+  es.addEventListener('log', e => {
+    const { entry } = JSON.parse(e.data);
+    if (appState) {
+      appState.log.push(entry);
+      if (appState.log.length > 300) appState.log = appState.log.slice(-300);
+    }
+    prependLogEntry(entry);
+  });
+
+  es.onerror = () => {
+    setTimeout(connect, 3000);
+    es.close();
+  };
+}
+
+// ── Render ────────────────────────────────────────────────────────────────────
+function renderAll() {
+  if (!appState) return;
+  renderStatus(appState.status);
+  renderProgress();
+  renderChapterList();
+  renderQuestions();
+  renderLog();
+}
+
+function renderStatus(status) {
+  const dot = el('statusDot');
+  const txt = el('statusText');
+  dot.className = 'status-dot ' + status;
+  txt.textContent = status.toUpperCase();
+  if (status === 'idle' || status === 'complete') {
+    el('streamPlaceholder').textContent =
+      status === 'complete' ? 'The book is complete.' : 'Waiting to begin…';
+  }
+}
+
+function renderProgress() {
+  if (!appState) return;
+  const done = appState.chapters.length;
+  const total = 20;
+  const pct = (done / total) * 100;
+  el('progressFill').style.width = pct + '%';
+  el('chapterCount').textContent = `${done} / ${total} chapters`;
+  el('wordCount').textContent = appState.totalWordCount.toLocaleString() + ' words';
+}
+
+function renderChapterList() {
+  if (!appState) return;
+  const written = new Map(appState.chapters.map(c => [c.id, c]));
+  const list = el('chapterList');
+  list.innerHTML = '';
+
+  let lastPart = '';
+  for (const [id, part, title] of OUTLINE) {
+    if (part !== lastPart) {
+      const div = document.createElement('div');
+      div.className = 'part-divider';
+      div.textContent = part;
+      list.appendChild(div);
+      lastPart = part;
+    }
+    const li = document.createElement('li');
+    const ch = written.get(id);
+    li.className = 'chapter-item' + (ch ? ' done' : '');
+    li.dataset.id = id;
+    li.innerHTML = `
+      <span class="ch-num">${String(id).padStart(2, '0')}</span>
+      <span class="ch-title">${title}</span>
+      ${ch ? `<span class="ch-words">${Math.round(ch.wordCount / 1000)}k</span>` : ''}
+    `;
+    if (ch) li.addEventListener('click', () => openChapter(id));
+    list.appendChild(li);
+  }
+}
+
+function highlightChapter(chapterId) {
+  document.querySelectorAll('.chapter-item').forEach(el => el.classList.remove('active'));
+  const item = document.querySelector(`.chapter-item[data-id="${chapterId}"]`);
+  if (item) item.classList.add('active');
+}
+
+function renderQuestions() {
+  if (!appState) return;
+  const pending = appState.questions.filter(q => q.status === 'pending');
+  const answered = appState.questions.filter(q => q.status === 'answered');
+  const all = [...pending, ...answered.slice(-3)]; // show last 3 answered too
+
+  el('questionsEmpty').style.display = all.length ? 'none' : 'block';
+  el('questionsList').innerHTML = all.map(q => questionCard(q)).join('');
+}
+
+function questionCard(q) {
+  const isPending = q.status === 'pending';
+  const tagClass = isPending ? (q.critical ? 'critical' : 'optional') : 'answered';
+  const tagText  = isPending ? (q.critical ? 'critical' : 'optional') : 'answered';
+
+  return `<div class="question-card ${q.critical && isPending ? 'critical' : ''} ${!isPending ? 'answered' : ''}" id="qcard-${q.id}">
+    <span class="question-tag ${tagClass}">${tagText}</span>
+    <div class="question-text">${escHtml(q.question)}</div>
+    <div class="question-context">${escHtml(q.context)}</div>
+    ${isPending ? `
+      <div class="answer-form">
+        <textarea class="answer-input" id="ans-${q.id}" placeholder="Your answer…"></textarea>
+        <div class="answer-actions">
+          <button class="btn-submit" onclick="submitAnswer('${q.id}')">Submit</button>
+          ${!q.critical ? `<button class="btn-skip" onclick="skipQ('${q.id}')">Skip</button>` : ''}
+        </div>
+      </div>
+    ` : `<div class="answered-text">${escHtml(q.answer ?? '')}</div>`}
+  </div>`;
+}
+
+function renderLog() {
+  if (!appState) return;
+  el('logList').innerHTML = appState.log
+    .slice(-50)
+    .reverse()
+    .map(e => logLine(e))
+    .join('');
+}
+
+function prependLogEntry(entry) {
+  const line = document.createElement('div');
+  line.innerHTML = logLine(entry);
+  el('logList').prepend(line.firstElementChild);
+  // trim to 50 entries
+  while (el('logList').children.length > 50) {
+    el('logList').removeChild(el('logList').lastElementChild);
+  }
+}
+
+function logLine(e) {
+  const t = new Date(e.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  return `<div class="log-entry ${e.level}"><span class="ts">${t}</span><span class="msg">${escHtml(e.message)}</span></div>`;
+}
+
+// ── Stream / reader view ──────────────────────────────────────────────────────
+function showStreamPane() {
+  if (isReadingChapter) return;
+  el('streamPlaceholder').style.display = 'none';
+  el('streamActive').style.display = 'block';
+}
+
+async function openChapter(id) {
+  isReadingChapter = true;
+  el('streamPane').style.display = 'none';
+  const reader = el('chapterReader');
+  reader.classList.add('active');
+
+  try {
+    const res = await fetch(`/api/chapters/${id}`);
+    const ch = await res.json();
+    el('readerTitle').textContent = `Chapter ${ch.id}: ${ch.title}`;
+    el('readerMeta').textContent = `${ch.wordCount.toLocaleString()} words · ${new Date(ch.createdAt).toLocaleDateString()}`;
+    el('readerText').textContent = ch.content;
+  } catch {
+    el('readerText').textContent = 'Failed to load chapter.';
+  }
+}
+
+function closeReader() {
+  isReadingChapter = false;
+  el('chapterReader').classList.remove('active');
+  el('streamPane').style.display = 'block';
+  if (currentStreamText) {
+    el('streamPlaceholder').style.display = 'none';
+    el('streamActive').style.display = 'block';
+    el('streamText').textContent = currentStreamText;
+  }
+}
+
+// ── Actions ───────────────────────────────────────────────────────────────────
+async function submitAnswer(qid) {
+  const input = el('ans-' + qid);
+  const answer = input ? input.value.trim() : '';
+  if (!answer) return;
+  await fetch(`/api/questions/${qid}/answer`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ answer }),
+  });
+}
+
+async function skipQ(qid) {
+  await fetch(`/api/questions/${qid}/skip`, { method: 'POST' });
+}
+
+async function controlPause() {
+  await fetch('/api/control/pause', { method: 'POST' });
+}
+
+async function controlResume() {
+  await fetch('/api/control/resume', { method: 'POST' });
+}
+
+// ── Utils ─────────────────────────────────────────────────────────────────────
+function el(id) { return document.getElementById(id); }
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── Boot ──────────────────────────────────────────────────────────────────────
+connect();
+</script>
+</body>
+</html>
