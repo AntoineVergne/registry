@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<config>
+    <metadata>
+        <name>VoiceDelphiPlugin</name>
+        <type>plugin</type>
+        <creationDate>2026-03-19</creationDate>
+        <lastUpdate>2026-03-19</lastUpdate>
+        <author>AntoineVergne</author>
+        <authorUrl>https://github.com/AntoineVergne</authorUrl>
+        <description>Voice-Enabled AI-Driven Multi-Round Delphi Platform for Scaling Democratic Innovations. Supports voice input, multi-round elicitation, and AI-generated synthesis between rounds.</description>
+        <version>1.0.0</version>
+        <license>MIT</license>
+    </metadata>
+    <compatibility>
+        <version>6.0</version>
+    </compatibility>
+    <settings>
+        <!-- STT Provider -->
+        <setting>
+            <name>stt_provider</name>
+            <type>select</type>
+            <label>Speech-to-Text Provider</label>
+            <help>Choose between OpenAI Whisper API or a self-hosted Whisper instance.</help>
+            <options>
+                <option value="whisper_api">OpenAI Whisper API</option>
+                <option value="whisper_local">Self-Hosted Whisper</option>
+            </options>
+            <current>whisper_api</current>
+        </setting>
+        <setting>
+            <name>openai_api_key</name>
+            <type>string</type>
+            <label>OpenAI API Key</label>
+            <help>Required when using the OpenAI Whisper API or OpenAI for synthesis.</help>
+            <current></current>
+        </setting>
+        <setting>
+            <name>whisper_local_url</name>
+            <type>string</type>
+            <label>Self-Hosted Whisper URL</label>
+            <help>Base URL of your self-hosted Whisper HTTP server (e.g. http://localhost:9000).</help>
+            <current>http://localhost:9000</current>
+        </setting>
+        <!-- LLM Synthesis -->
+        <setting>
+            <name>llm_api_url</name>
+            <type>string</type>
+            <label>LLM API Base URL (OpenAI-compatible)</label>
+            <help>Endpoint for the LLM used to generate inter-round synthesis. Defaults to OpenAI.</help>
+            <current>https://api.openai.com/v1</current>
+        </setting>
+        <setting>
+            <name>llm_api_key</name>
+            <type>string</type>
+            <label>LLM API Key</label>
+            <help>API key for the synthesis LLM. Leave blank to reuse the OpenAI API key above.</help>
+            <current></current>
+        </setting>
+        <setting>
+            <name>llm_model</name>
+            <type>string</type>
+            <label>LLM Model for Synthesis</label>
+            <current>gpt-4o</current>
+        </setting>
+        <!-- Storage -->
+        <setting>
+            <name>store_audio</name>
+            <type>checkbox</type>
+            <label>Store raw audio files alongside transcriptions</label>
+            <help>Enabling this stores audio files on disk. Ensure GDPR compliance.</help>
+            <current>0</current>
+        </setting>
+        <setting>
+            <name>audio_storage_path</name>
+            <type>string</type>
+            <label>Audio Storage Path</label>
+            <help>Absolute server path to store audio files. Must be writable and outside web root.</help>
+            <current>/var/limesurvey/audio</current>
+        </setting>
+        <!-- Delphi rounds -->
+        <setting>
+            <name>max_rounds</name>
+            <type>int</type>
+            <label>Maximum Delphi Rounds</label>
+            <help>Number of rounds (minimum 2). Round 1 = input, Round 2+ = reflection.</help>
+            <current>2</current>
+        </setting>
+        <setting>
+            <name>synthesis_min_responses</name>
+            <type>int</type>
+            <label>Minimum responses before synthesis</label>
+            <help>AI synthesis is only generated once this many Round 1 responses exist per question.</help>
+            <current>3</current>
+        </setting>
+    </settings>
+</config>

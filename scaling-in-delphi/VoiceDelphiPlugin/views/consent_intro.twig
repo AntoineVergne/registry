@@ -1,0 +1,46 @@
+{#
+  consent_intro.twig
+  Introduction and consent screen displayed before Round 1.
+  Variables: surveyTitle, round, maxRounds
+#}
+
+<div class="delphi-intro">
+  <h2 class="delphi-intro__title">{{ surveyTitle }}</h2>
+
+  <div class="delphi-intro__body">
+    <p>
+      Welcome to this Delphi study on <strong>Scaling In</strong> — the internal improvement
+      of democratic innovations across five dimensions:
+      <em>Inclusiveness, Integrity, Effectiveness, Continuity</em>, and
+      <em>Learning &amp; Feedback</em>.
+    </p>
+
+    <p>
+      This is <strong>Round {{ round }} of {{ maxRounds }}</strong>.
+      {% if round == 1 %}
+        You will be asked to share your views on each dimension through four structured questions.
+        Your responses will be aggregated and synthesised by AI to inform the next round.
+      {% else %}
+        You will see an AI-generated synthesis of Round {{ round - 1 }} responses alongside
+        your own previous answer. You are invited to revise, confirm, or comment.
+      {% endif %}
+    </p>
+
+    <ul style="padding-left:1.25rem;line-height:1.8">
+      <li>You may answer by <strong>voice</strong> (recommended) or by typing.</li>
+      <li>Your progress is saved automatically — you can return at any time.</li>
+      <li>All responses are anonymised before synthesis.</li>
+      <li>This study is conducted in accordance with GDPR. No audio is stored unless you consent below.</li>
+    </ul>
+  </div>
+
+  <div class="delphi-intro__consent">
+    <label style="display:flex;gap:.5rem;align-items:flex-start;cursor:pointer">
+      <input type="checkbox" name="delphi_audio_consent" value="1" style="margin-top:.2rem">
+      <span>
+        I consent to my voice recordings being stored alongside the transcript for research quality purposes.
+        I understand I can withdraw this consent at any time.
+      </span>
+    </label>
+  </div>
+</div>

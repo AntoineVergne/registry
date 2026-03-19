@@ -1,0 +1,38 @@
+{#
+  synthesis_block.twig
+  Displayed at the top of each question in Round 2+.
+  Variables: synthesis (string|null), previousAnswer (string|null), round (int)
+#}
+
+<div class="delphi-round-badge">Round {{ round }}</div>
+
+{% if synthesis %}
+  <div class="delphi-synthesis" role="region" aria-label="AI-generated synthesis from Round {{ round - 1 }}">
+    <h4 class="delphi-synthesis__heading">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"
+           style="vertical-align:-.15em;margin-right:.3rem" aria-hidden="true">
+        <path d="M12 2a10 10 0 1 0 0 20A10 10 0 0 0 12 2zm1 14.5h-2v-6h2v6zm0-8h-2V6h2v2.5z"/>
+      </svg>
+      Synthesis of Round {{ round - 1 }} Responses
+    </h4>
+    <div class="delphi-synthesis__body">{{ synthesis }}</div>
+  </div>
+{% else %}
+  <div class="delphi-synthesis">
+    <div class="delphi-synthesis__loading">
+      <span class="delphi-recorder__spinner" style="display:inline-block"></span>
+      AI synthesis is being prepared — it will appear here once enough Round 1 responses have been collected.
+    </div>
+  </div>
+{% endif %}
+
+{% if previousAnswer %}
+  <div class="delphi-previous-answer" role="region" aria-label="Your Round {{ round - 1 }} response">
+    <div class="delphi-previous-answer__label">Your Round {{ round - 1 }} Response</div>
+    <div class="delphi-previous-answer__text">{{ previousAnswer | e }}</div>
+  </div>
+{% endif %}
+
+<p style="font-size:.85rem;color:#495057;margin-bottom:.75rem;">
+  Review the synthesis above and your previous answer. You may revise your response, confirm it, or add a comment below.
+</p>

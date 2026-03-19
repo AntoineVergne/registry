@@ -1,0 +1,263 @@
+/* ==========================================================================
+   delphi.css — Voice-Enabled Delphi Platform styles
+   Mobile-first, accessible, minimal footprint.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   Voice recorder widget
+   -------------------------------------------------------------------------- */
+
+.delphi-recorder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  margin-top: .75rem;
+  padding: .75rem 1rem;
+  background: #f8f9fa;
+  border: 1px solid #dee2e6;
+  border-radius: .5rem;
+  font-size: .9rem;
+}
+
+.delphi-recorder__btn-record,
+.delphi-recorder__btn-stop {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .45rem .9rem;
+  border: none;
+  border-radius: .375rem;
+  font-size: .875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background .15s, opacity .15s;
+}
+
+.delphi-recorder__btn-record {
+  background: #dc3545;
+  color: #fff;
+}
+
+.delphi-recorder__btn-record:hover:not(:disabled) {
+  background: #bb2d3b;
+}
+
+.delphi-recorder__btn-stop {
+  background: #6c757d;
+  color: #fff;
+}
+
+.delphi-recorder__btn-stop:hover:not(:disabled) {
+  background: #5c636a;
+}
+
+.delphi-recorder__btn-record:disabled,
+.delphi-recorder__btn-stop:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+/* Pulsing red dot while recording */
+.delphi-recorder[data-state="recording"] .delphi-recorder__btn-record {
+  display: none;
+}
+
+.delphi-recorder__dot {
+  display: inline-block;
+  width: .65rem;
+  height: .65rem;
+  border-radius: 50%;
+  background: #fff;
+  animation: delphi-pulse 1s infinite;
+}
+
+@keyframes delphi-pulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: .3; }
+}
+
+.delphi-recorder__status {
+  flex: 1;
+  min-width: 0;
+  color: #495057;
+  font-size: .8rem;
+}
+
+.delphi-recorder__spinner {
+  width: 1.2rem;
+  height: 1.2rem;
+  border: 2px solid #dee2e6;
+  border-top-color: #0d6efd;
+  border-radius: 50%;
+  animation: delphi-spin .7s linear infinite;
+  display: none;
+}
+
+@keyframes delphi-spin {
+  to { transform: rotate(360deg); }
+}
+
+.delphi-recorder__error {
+  width: 100%;
+  margin-top: .25rem;
+  padding: .4rem .65rem;
+  background: #fff3cd;
+  border: 1px solid #ffc107;
+  border-radius: .3rem;
+  color: #664d03;
+  font-size: .8rem;
+  display: none;
+}
+
+/* --------------------------------------------------------------------------
+   Synthesis block (Round 2+)
+   -------------------------------------------------------------------------- */
+
+.delphi-synthesis {
+  margin-bottom: 1.5rem;
+  padding: 1rem 1.25rem;
+  background: #eef4fb;
+  border-left: 4px solid #0d6efd;
+  border-radius: .375rem;
+}
+
+.delphi-synthesis__heading {
+  margin: 0 0 .5rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #0a58ca;
+}
+
+.delphi-synthesis__body {
+  font-size: .9rem;
+  line-height: 1.6;
+  color: #212529;
+  white-space: pre-wrap;
+}
+
+.delphi-synthesis__loading {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  color: #6c757d;
+  font-size: .85rem;
+}
+
+/* --------------------------------------------------------------------------
+   Previous answer block (Round 2+)
+   -------------------------------------------------------------------------- */
+
+.delphi-previous-answer {
+  margin-bottom: 1rem;
+  padding: .75rem 1rem;
+  background: #f0fff4;
+  border: 1px solid #a3cfbb;
+  border-radius: .375rem;
+}
+
+.delphi-previous-answer__label {
+  font-size: .75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: #198754;
+  margin-bottom: .35rem;
+}
+
+.delphi-previous-answer__text {
+  font-size: .875rem;
+  color: #212529;
+  white-space: pre-wrap;
+}
+
+/* --------------------------------------------------------------------------
+   Round indicator badge
+   -------------------------------------------------------------------------- */
+
+.delphi-round-badge {
+  display: inline-block;
+  padding: .2rem .6rem;
+  background: #0d6efd;
+  color: #fff;
+  border-radius: 999px;
+  font-size: .75rem;
+  font-weight: 600;
+  letter-spacing: .03em;
+  margin-bottom: 1rem;
+}
+
+/* --------------------------------------------------------------------------
+   Consent / intro block
+   -------------------------------------------------------------------------- */
+
+.delphi-intro {
+  max-width: 680px;
+  margin: 0 auto 2rem;
+  padding: 1.5rem;
+  background: #fff;
+  border: 1px solid #dee2e6;
+  border-radius: .5rem;
+  box-shadow: 0 1px 4px rgba(0,0,0,.06);
+}
+
+.delphi-intro__title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin: 0 0 .75rem;
+}
+
+.delphi-intro__body {
+  font-size: .9rem;
+  line-height: 1.65;
+  color: #343a40;
+}
+
+.delphi-intro__consent {
+  margin-top: 1.25rem;
+  font-size: .85rem;
+  color: #6c757d;
+}
+
+/* --------------------------------------------------------------------------
+   Progress bar (dimensions)
+   -------------------------------------------------------------------------- */
+
+.delphi-progress {
+  display: flex;
+  gap: .25rem;
+  margin-bottom: 1.5rem;
+}
+
+.delphi-progress__step {
+  flex: 1;
+  height: .3rem;
+  border-radius: 999px;
+  background: #dee2e6;
+  transition: background .3s;
+}
+
+.delphi-progress__step--done     { background: #198754; }
+.delphi-progress__step--current  { background: #0d6efd; }
+
+/* --------------------------------------------------------------------------
+   Responsive adjustments
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 576px) {
+  .delphi-recorder {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .delphi-recorder__btn-record,
+  .delphi-recorder__btn-stop {
+    width: 100%;
+    justify-content: center;
+    padding: .6rem 1rem;
+  }
+
+  .delphi-synthesis {
+    padding: .75rem 1rem;
+  }
+}

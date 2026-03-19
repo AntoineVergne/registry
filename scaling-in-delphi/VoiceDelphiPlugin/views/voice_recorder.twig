@@ -1,0 +1,42 @@
+{#
+  voice_recorder.twig
+  Renders the voice recorder widget injected after each Delphi question.
+  Variables: qid, surveyId, round
+#}
+
+<div class="delphi-recorder"
+     data-qid="{{ qid }}"
+     data-survey-id="{{ surveyId }}"
+     data-state="idle"
+     role="group"
+     aria-label="Voice recorder">
+
+  <button type="button"
+          class="delphi-recorder__btn-record"
+          aria-label="Start recording your answer">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <circle cx="12" cy="12" r="8"/>
+    </svg>
+    Record Answer
+  </button>
+
+  <button type="button"
+          class="delphi-recorder__btn-stop"
+          disabled
+          aria-label="Stop recording">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <rect x="4" y="4" width="16" height="16" rx="2"/>
+    </svg>
+    Stop
+  </button>
+
+  <span class="delphi-recorder__spinner" role="status" aria-label="Transcribing…"></span>
+
+  <span class="delphi-recorder__status" aria-live="polite"></span>
+
+  <div class="delphi-recorder__error" role="alert" aria-live="assertive" style="display:none"></div>
+</div>
+
+<p class="delphi-recorder-hint" style="font-size:.78rem;color:#6c757d;margin-top:.25rem;">
+  Speak your answer, or type below. Your response is saved automatically.
+</p>

@@ -1,0 +1,33 @@
+# Environment
+.env
+*.env.local
+
+# Dependencies
+vendor/
+node_modules/
+
+# Build artefacts
+*.min.js
+*.min.css
+dist/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Audio uploads (never commit participant data)
+audio/
+*.webm
+*.ogg
+*.wav
+*.mp3
+*.m4a
+
+# Logs
+*.log
