@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import Anthropic from "@anthropic-ai/sdk";
-import { Loader2, Key, Eye, EyeOff, RotateCcw, Copy, Check } from "lucide-react";
+import { Loader2, Key, Eye, EyeOff, Copy, Check, Pen } from "lucide-react";
 
 const MANIFESTO_CORE = `3D Politics: Exploring Governance for the 21st Century
 
@@ -28,7 +28,7 @@ THE VIRTUOUS CYCLE
 
 The ultimate goal of 3D Politics is a synthesis where these three dimensions operate as a single metabolism. Better Decision-Making leads to fairer Distribution, which increases the trust and resources available for the community. These resources enable further Decentralization, which in turn empowers more people to participate in Decision-Making. This synthesis is physically modeled in concepts like Syntropolis, a blueprint for an integrated 3D polity that acts as a living laboratory for a civilization that is technologically advanced, democratically scaled, and economically fair. 3D Politics is not a static utopia, but a living architectural log for reclaiming the future of governance.`;
 
-const STYLES = [
+const PRESET_STYLES = [
   {
     id: "satoshi",
     name: "Satoshi Nakamoto",
@@ -49,7 +49,6 @@ const STYLES = [
 - Introduce formal definitions before using concepts
 - Reference game theory, cryptographic proofs, and incentive structures
 - Be revolutionary but detached — let the technical elegance speak
-- Cite the double-spend problem, 51% attacks, and mining as analogies for governance failure modes
 - End with a quiet confidence that the system described is simply inevitable`,
   },
   {
@@ -69,11 +68,9 @@ const STYLES = [
 - Examine governance through the lens of climate, national character, and the nature of different peoples
 - Apply your doctrine of the separation of powers to each dimension
 - Draw comparisons between republics, monarchies, and despotisms of antiquity
-- Use the phrase "the spirit of laws" and related formulations naturally
 - Reference Lycurgus, Solon, the Roman Republic, and English constitutional arrangements
 - Be philosophical and analytical, never polemical
-- Structure observations as general laws derived from particular cases
-- Express republican ideals through the restrained language of reason`,
+- Structure observations as general laws derived from particular cases`,
   },
   {
     id: "adorno",
@@ -94,9 +91,7 @@ const STYLES = [
 - Question whether the framework's own categories reproduce the domination they oppose
 - Use concepts like reification, instrumental reason, non-identity, the administered world
 - Be suspicious of any system that presents itself as coherent and complete
-- Reference Hegel, Marx, Freud, and Benjamin obliquely
-- Refuse consoling conclusions — the strength of the analysis lies in naming the impasse
-- Write in long, winding sentences that refuse to arrive cleanly at their point`,
+- Refuse consoling conclusions — the strength of the analysis lies in naming the impasse`,
   },
   {
     id: "hugo",
@@ -117,8 +112,6 @@ const STYLES = [
 - Build to crescendos of moral conviction
 - Invoke history, the French Revolution, the barricades, and the long march of progress
 - Personify abstract forces: Liberty speaks, the People rise, the Future knocks
-- Reference the wretched, the dispossessed, the children of misery
-- Use extended metaphors and poetic imagery
 - Write as if each sentence must justify itself before the tribunal of conscience`,
   },
   {
@@ -140,9 +133,7 @@ const STYLES = [
 - Invoke natality: the capacity of humans to begin something genuinely new
 - Warn of the dangers when the political is dissolved into the social or economic
 - Be historically grounded — reference the Greek polis, the American founding, council systems
-- Express deep concern about the loss of the public realm and the rise of mass society
-- Use "the world" as a key term — what is built to outlast individual lives
-- Write with scholarly gravity and moral seriousness, never with sentimentality`,
+- Express deep concern about the loss of the public realm and the rise of mass society`,
   },
   {
     id: "rousseau",
@@ -162,35 +153,45 @@ const STYLES = [
 - Condemn how civilization, property, and representation corrupt natural human goodness
 - Insist that sovereignty is inalienable and cannot be delegated — the people must govern themselves
 - Use "the people," "the citizen," and "the social pact" as central terms
-- Reference Sparta, Geneva, and ancient republics as models of civic virtue
 - Be emotionally engaged and passionate — this is not an academic exercise but a moral urgency
-- Attack all existing authorities and inherited corruptions with righteous indignation
-- End with a call for genuine popular sovereignty as the only path to freedom`,
+- Attack all existing authorities and inherited corruptions with righteous indignation`,
   },
 ];
+
+function buildCustomPrompt(author: string): string {
+  return `You are ${author}. Rewrite the following political manifesto in your authentic voice — your actual writing style, characteristic sentence structures, key concepts, metaphors, rhetorical moves, and intellectual preoccupations as found in your real works. Draw on your genuine philosophical, literary, or political positions. Do not explain or frame what you are doing; simply write as yourself, as if you had authored this manifesto.`;
+}
+
+type Style = (typeof PRESET_STYLES)[0];
+type CustomStyle = { id: "custom"; name: string; systemPrompt: string };
+type AnyStyle = Style | CustomStyle;
 
 const StyleCard = ({
   style,
   selected,
   onClick,
 }: {
-  style: (typeof STYLES)[0];
+  style: Style;
   selected: boolean;
   onClick: () => void;
 }) => (
   <button
     onClick={onClick}
-    className={`relative text-left p-5 rounded-xl border transition-all duration-200 bg-gradient-to-br ${style.color} ${
+    className={`relative text-left p-5 rounded-xl border transition-all duration-200 bg-gradient-to-br cursor-pointer ${style.color} ${
       selected
         ? `${style.border} shadow-lg ${style.glow} scale-[1.02]`
         : "border-white/10 hover:border-white/25 hover:scale-[1.01]"
     }`}
   >
     {selected && (
-      <div className={`absolute top-3 right-3 w-2 h-2 rounded-full ${style.border.replace("border-", "bg-")}`} />
+      <div
+        className={`absolute top-3 right-3 w-2 h-2 rounded-full ${style.border.replace("border-", "bg-")}`}
+      />
     )}
     <div className={`text-2xl mb-3 ${style.textAccent}`}>{style.icon}</div>
-    <div className={`text-xs font-mono mb-1 px-2 py-0.5 rounded-full border inline-block ${style.badge}`}>
+    <div
+      className={`text-xs font-mono mb-1 px-2 py-0.5 rounded-full border inline-block ${style.badge}`}
+    >
       {style.era}
     </div>
     <h3 className="text-white font-semibold mt-2 mb-1">{style.name}</h3>
@@ -198,8 +199,69 @@ const StyleCard = ({
   </button>
 );
 
+const CustomCard = ({
+  selected,
+  value,
+  onChange,
+  onSelect,
+}: {
+  selected: boolean;
+  value: string;
+  onChange: (v: string) => void;
+  onSelect: () => void;
+}) => {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (selected && inputRef.current) {
+      inputRef.current.focus();
+    }
+  }, [selected]);
+
+  return (
+    <div
+      onClick={onSelect}
+      className={`relative text-left p-5 rounded-xl border transition-all duration-200 cursor-pointer bg-gradient-to-br from-violet-950 to-purple-950 ${
+        selected
+          ? "border-violet-400 shadow-lg shadow-violet-400/20 scale-[1.02]"
+          : "border-dashed border-white/20 hover:border-white/40 hover:scale-[1.01]"
+      }`}
+    >
+      {selected && (
+        <div className="absolute top-3 right-3 w-2 h-2 rounded-full bg-violet-400" />
+      )}
+      <div className="text-2xl mb-3 text-violet-400">
+        <Pen className="w-6 h-6" />
+      </div>
+      <div className="text-xs font-mono mb-1 px-2 py-0.5 rounded-full border inline-block bg-violet-500/10 text-violet-300 border-violet-500/30">
+        your choice
+      </div>
+      <h3 className="text-white font-semibold mt-2 mb-2">In the style of…</h3>
+      <input
+        ref={inputRef}
+        type="text"
+        placeholder="e.g. Simone de Beauvoir"
+        value={value}
+        onChange={(e) => {
+          e.stopPropagation();
+          onChange(e.target.value);
+        }}
+        onClick={(e) => e.stopPropagation()}
+        className="w-full bg-white/8 border border-white/15 rounded-lg px-3 py-2 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-violet-400/60 transition-colors"
+      />
+      {!selected && !value && (
+        <p className="text-white/40 text-xs mt-2">Any thinker, any era</p>
+      )}
+      {value && !selected && (
+        <p className="text-violet-300 text-xs mt-2 truncate">{value}</p>
+      )}
+    </div>
+  );
+};
+
 export default function App() {
   const [selectedStyle, setSelectedStyle] = useState<string | null>(null);
+  const [customAuthor, setCustomAuthor] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -207,18 +269,33 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const activeStyle = STYLES.find((s) => s.id === selectedStyle);
+  const activePreset = PRESET_STYLES.find((s) => s.id === selectedStyle);
+
+  const getActiveStyle = (): AnyStyle | null => {
+    if (selectedStyle === "custom") {
+      return {
+        id: "custom",
+        name: customAuthor.trim() || "Custom author",
+        systemPrompt: buildCustomPrompt(customAuthor.trim()),
+      };
+    }
+    return activePreset ?? null;
+  };
 
   const handleRemix = async () => {
-    if (!selectedStyle || !apiKey.trim()) return;
+    const style = getActiveStyle();
+    if (!style || !apiKey.trim()) return;
+    if (style.id === "custom" && !customAuthor.trim()) return;
 
     setIsGenerating(true);
     setRemixedText("");
     setError(null);
 
     try {
-      const client = new Anthropic({ apiKey: apiKey.trim(), dangerouslyAllowBrowser: true });
-      const style = STYLES.find((s) => s.id === selectedStyle)!;
+      const client = new Anthropic({
+        apiKey: apiKey.trim(),
+        dangerouslyAllowBrowser: true,
+      });
 
       const stream = await client.messages.stream({
         model: "claude-opus-4-7",
@@ -233,12 +310,16 @@ export default function App() {
       });
 
       for await (const chunk of stream) {
-        if (chunk.type === "content_block_delta" && chunk.delta.type === "text_delta") {
+        if (
+          chunk.type === "content_block_delta" &&
+          chunk.delta.type === "text_delta"
+        ) {
           setRemixedText((prev) => prev + chunk.delta.text);
         }
       }
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Failed to generate remix";
+      const message =
+        err instanceof Error ? err.message : "Failed to generate remix";
       setError(message);
     } finally {
       setIsGenerating(false);
@@ -251,23 +332,39 @@ export default function App() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const canGenerate = selectedStyle && apiKey.trim() && !isGenerating;
+  const activeStyle = getActiveStyle();
+  const isCustomReady =
+    selectedStyle === "custom" && customAuthor.trim().length > 0;
+  const canGenerate =
+    (selectedStyle && selectedStyle !== "custom"
+      ? true
+      : isCustomReady) &&
+    apiKey.trim() &&
+    !isGenerating;
+
+  const outputAccent =
+    selectedStyle === "custom"
+      ? "text-violet-400"
+      : activePreset?.textAccent ?? "text-white/70";
 
   return (
     <div className="min-h-screen bg-[#080810] text-white">
       {/* Header */}
       <header className="border-b border-white/8 px-6 py-5">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
+        <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
           <div>
             <h1 className="text-lg font-semibold tracking-tight">
-              3D Politics <span className="text-white/40 font-normal">Manifesto Remixer</span>
+              3D Politics{" "}
+              <span className="text-white/40 font-normal">
+                Manifesto Remixer
+              </span>
             </h1>
             <p className="text-white/40 text-xs mt-0.5">
               Reimagine governance through history's greatest political minds
             </p>
           </div>
-          {/* API Key Input */}
-          <div className="flex items-center gap-2">
+          {/* API Key */}
+          <div className="flex items-center gap-2 shrink-0">
             <Key className="w-3.5 h-3.5 text-white/30" />
             <div className="relative">
               <input
@@ -281,7 +378,11 @@ export default function App() {
                 onClick={() => setShowKey(!showKey)}
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60"
               >
-                {showKey ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                {showKey ? (
+                  <EyeOff className="w-3 h-3" />
+                ) : (
+                  <Eye className="w-3 h-3" />
+                )}
               </button>
             </div>
           </div>
@@ -292,19 +393,20 @@ export default function App() {
         {/* Hero */}
         <div className="text-center mb-12">
           <div className="inline-block text-xs font-mono text-white/30 border border-white/10 rounded-full px-3 py-1 mb-4">
-            6 voices · 1 manifesto
+            6 voices + yours · 1 manifesto
           </div>
           <h2 className="text-4xl font-bold tracking-tight mb-3">
             What if they had written it?
           </h2>
           <p className="text-white/50 text-lg max-w-xl mx-auto leading-relaxed">
-            Select a thinker. Generate their version of the 3D Politics manifesto. Discover what governance might sound like across centuries.
+            Select a thinker — or name your own. Generate their version of the
+            3D Politics manifesto.
           </p>
         </div>
 
         {/* Style Grid */}
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-8">
-          {STYLES.map((style) => (
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 mb-8">
+          {PRESET_STYLES.map((style) => (
             <StyleCard
               key={style.id}
               style={style}
@@ -312,6 +414,12 @@ export default function App() {
               onClick={() => setSelectedStyle(style.id)}
             />
           ))}
+          <CustomCard
+            selected={selectedStyle === "custom"}
+            value={customAuthor}
+            onChange={setCustomAuthor}
+            onSelect={() => setSelectedStyle("custom")}
+          />
         </div>
 
         {/* Generate Button */}
@@ -321,7 +429,7 @@ export default function App() {
             disabled={!canGenerate}
             className={`flex items-center gap-2.5 px-8 py-3.5 rounded-xl font-medium text-sm transition-all duration-200 ${
               canGenerate
-                ? `bg-white text-black hover:bg-white/90 shadow-lg shadow-white/10 hover:scale-[1.02]`
+                ? "bg-white text-black hover:bg-white/90 shadow-lg shadow-white/10 hover:scale-[1.02] cursor-pointer"
                 : "bg-white/10 text-white/30 cursor-not-allowed"
             }`}
           >
@@ -330,17 +438,15 @@ export default function App() {
                 <Loader2 className="w-4 h-4 animate-spin" />
                 Remixing manifesto…
               </>
-            ) : (
+            ) : activeStyle ? (
               <>
-                {activeStyle ? (
-                  <span className="text-base">{activeStyle.icon}</span>
-                ) : (
-                  <RotateCcw className="w-4 h-4" />
-                )}
-                {activeStyle
-                  ? `Remix as ${activeStyle.name}`
-                  : "Select a voice to remix"}
+                <span className="text-base">
+                  {selectedStyle === "custom" ? "✍" : (activePreset?.icon ?? "")}
+                </span>
+                Remix as {activeStyle.name}
               </>
+            ) : (
+              "Select a voice to remix"
             )}
           </button>
         </div>
@@ -354,18 +460,27 @@ export default function App() {
 
         {/* Output */}
         {(remixedText || isGenerating) && (
-          <div className="rounded-2xl border border-white/10 bg-white/3 overflow-hidden">
+          <div className="rounded-2xl border border-white/10 bg-white/[0.03] overflow-hidden">
             <div className="flex items-center justify-between px-6 py-4 border-b border-white/8">
               <div className="flex items-center gap-3">
-                {activeStyle && (
-                  <>
-                    <span className={`text-lg ${activeStyle.textAccent}`}>{activeStyle.icon}</span>
-                    <div>
-                      <div className="text-sm font-medium text-white">{activeStyle.name}</div>
-                      <div className="text-xs text-white/40">{activeStyle.descriptor}</div>
+                <span className={`text-lg ${outputAccent}`}>
+                  {selectedStyle === "custom"
+                    ? "✍"
+                    : (activePreset?.icon ?? "")}
+                </span>
+                <div>
+                  <div className="text-sm font-medium text-white">
+                    {activeStyle?.name}
+                  </div>
+                  {activePreset && (
+                    <div className="text-xs text-white/40">
+                      {activePreset.descriptor}
                     </div>
-                  </>
-                )}
+                  )}
+                  {selectedStyle === "custom" && (
+                    <div className="text-xs text-white/40">custom voice</div>
+                  )}
+                </div>
               </div>
               <div className="flex items-center gap-2">
                 {isGenerating && (
@@ -377,12 +492,18 @@ export default function App() {
                 {remixedText && !isGenerating && (
                   <button
                     onClick={handleCopy}
-                    className="flex items-center gap-1.5 text-white/40 hover:text-white text-xs px-3 py-1.5 rounded-lg hover:bg-white/5 transition-colors"
+                    className="flex items-center gap-1.5 text-white/40 hover:text-white text-xs px-3 py-1.5 rounded-lg hover:bg-white/5 transition-colors cursor-pointer"
                   >
                     {copied ? (
-                      <><Check className="w-3 h-3 text-green-400" /> <span className="text-green-400">Copied</span></>
+                      <>
+                        <Check className="w-3 h-3 text-green-400" />
+                        <span className="text-green-400">Copied</span>
+                      </>
                     ) : (
-                      <><Copy className="w-3 h-3" /> Copy</>
+                      <>
+                        <Copy className="w-3 h-3" />
+                        Copy
+                      </>
                     )}
                   </button>
                 )}
@@ -392,17 +513,27 @@ export default function App() {
               <div className="prose prose-invert prose-sm max-w-none">
                 {remixedText.split("\n").map((line, i) => {
                   if (!line.trim()) return <div key={i} className="h-4" />;
-                  const isHeading = line.match(/^[A-Z][A-Z\s:]+$/) || line.startsWith("# ") || line.startsWith("## ");
+                  const isHeading =
+                    line.match(/^[A-Z][A-Z\s:,–-]{4,}$/) ||
+                    line.startsWith("# ") ||
+                    line.startsWith("## ") ||
+                    line.startsWith("### ");
                   const cleanLine = line.replace(/^#{1,3}\s+/, "");
                   if (isHeading) {
                     return (
-                      <h3 key={i} className={`text-sm font-bold tracking-widest uppercase mt-6 mb-2 ${activeStyle?.textAccent || "text-white/70"}`}>
+                      <h3
+                        key={i}
+                        className={`text-sm font-bold tracking-widest uppercase mt-6 mb-2 ${outputAccent}`}
+                      >
                         {cleanLine}
                       </h3>
                     );
                   }
                   return (
-                    <p key={i} className="text-white/80 leading-relaxed text-sm mb-0">
+                    <p
+                      key={i}
+                      className="text-white/80 leading-relaxed text-sm mb-0"
+                    >
                       {line}
                     </p>
                   );
@@ -412,14 +543,16 @@ export default function App() {
           </div>
         )}
 
-        {/* Empty state hint */}
+        {/* Empty hint */}
         {!remixedText && !isGenerating && (
           <div className="text-center text-white/20 text-sm py-4">
             {!selectedStyle
-              ? "Choose a thinker above to begin"
+              ? "Choose a voice above to begin"
+              : selectedStyle === "custom" && !customAuthor.trim()
+              ? "Type an author name in the card above"
               : !apiKey.trim()
               ? "Enter your Anthropic API key to generate"
-              : "Hit remix to generate the manifesto"}
+              : "Hit Remix to generate"}
           </div>
         )}
       </main>
